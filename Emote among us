@@ -1,0 +1,109 @@
+using UnityEngine;
+using UnityEngine.UI;
+using System.Collections.Generic;
+using System.Collections; // Needed for the red glow timer
+
+public class EmoteMenu : MonoBehaviour {
+    private GameObject MenuPanel;
+    private bool isMenuOpen = false;
+    private bool initialized = false;
+
+    void Update() {
+        if (!initialized && GameObject.Find("HudManager") != null) {
+            SetupMenu();
+            initialized = true;
+        }
+    }
+
+    void SetupMenu() {
+        var hud = GameObject.Find("HudManager");
+        
+        GameObject triggerBtn = new GameObject("EmoteMenuButton");
+        triggerBtn.transform.SetParent(hud.transform, false);
+        
+        RectTransform rt = triggerBtn.AddComponent<RectTransform>();
+        rt.anchorMin = rt.anchorMax = new Vector2(1, 1);
+        rt.anchoredPosition = new Vector2(-120, -180); 
+        rt.sizeDelta = new Vector2(90, 90);
+
+        Image img = triggerBtn.AddComponent<Image>();
+        img.color = new Color(0.2f, 0.2f, 0.2f, 0.8f);
+
+        Button btn = triggerBtn.AddComponent<Button>();
+        btn.onClick.AddListener(new System.Action(ToggleMenu));
+
+        MenuPanel = new GameObject("RadialMenuContainer");
+        MenuPanel.transform.SetParent(triggerBtn.transform, false);
+        
+        string[] emotes = { "☝️", "😭", "😨", "✋ SLAP" };
+        float angle = 360f / emotes.Length;
+
+        for (int i = 0; i < emotes.Length; i++) {
+            CreateEmoteButton(i, emotes[i], angle);
+        }
+
+        MenuPanel.SetActive(false);
+    }
+
+    void CreateEmoteButton(int i, string label, float angleStep) {
+        GameObject eBtn = new GameObject("Emote_" + i);
+        eBtn.transform.SetParent(MenuPanel.transform, false);
+        
+        float theta = i * angleStep * Mathf.Deg2Rad;
+        float x = Mathf.Sin(theta) * 160; 
+        float y = Mathf.Cos(theta) * 160;
+
+        RectTransform rt = eBtn.AddComponent<RectTransform>();
+        rt.anchoredPosition = new Vector2(x, y);
+        rt.sizeDelta = new Vector2(85, 85);
+
+        eBtn.AddComponent<Image>().color = new Color(0, 0, 0, 0.9f);
+
+        GameObject textObj = new GameObject("Text");
+        textObj.transform.SetParent(eBtn.transform, false);
+        Text t = textObj.AddComponent<Text>();
+        t.text = label;
+        t.font = Font.CreateDynamicFontFromOSFont("Arial", 24); 
+        t.alignment = TextAnchor.MiddleCenter;
+        t.fontSize = 24;
+        t.color = Color.white;
+        textObj.GetComponent<RectTransform>().sizeDelta = rt.sizeDelta;
+
+        int index = i; 
+        eBtn.AddComponent<Button>().onClick.AddListener(new System.Action(() => {
+            ExecuteEmote(index);
+        }));
+    }
+
+    void ToggleMenu() => MenuPanel.SetActive(isMenuOpen = !isMenuOpen);
+
+    void ExecuteEmote(int id) {
+        HostChaosMod.BroadcastEmote(id); 
+        
+        if (id == 3) {
+            // This grabs the victim so we can turn them red
+            var victim = HostChaosMod.SlapClosestPlayer();
+            if (victim != null) {
+                StartCoroutine(FlashVisorRed(victim));
+            }
+        }
+        
+        ToggleMenu(); 
+    }
+
+    // THE RED GLOW EFFECT
+    IEnumerator FlashVisorRed(PlayerControl victim) {
+        // Among Us uses 'myRend' for the character sprite
+        var renderer = victim.myRend;
+        Color originalColor = renderer.color;
+
+        // Turn them glowing red
+        renderer.color = new Color(1f, 0f, 0f, 1f); 
+        
+        // Wait 2.5 seconds (long enough for the embarrassment!)
+        yield return new WaitForSeconds(2.5f);
+        
+        // Return to their normal player color
+        renderer.color = originalColor;
+    }
+}
